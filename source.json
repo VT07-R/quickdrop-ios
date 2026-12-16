@@ -1,0 +1,26 @@
+{
+  "name": "QuickDrop iOS",
+  "identifier": "tech.teivt43.quickdrop.source",
+  "subtitle": "Chia sẻ màn hình iPhone trực tiếp qua ReplayKit + WebRTC tới drop.teivt43.tech",
+  "apps": [
+    {
+      "name": "QuickDrop",
+      "bundleIdentifier": "tech.teivt43.quickdrop",
+      "developerName": "VT07-R",
+      "subtitle": "Phát màn hình iPhone P2P không bị ngắt nền",
+      "localizedDescription": "Ứng dụng đồng hành cho drop.teivt43.tech. Sử dụng ReplayKit cấp hệ điều hành giúp chia sẻ màn hình iPhone mượt mà, thoát app hay tắt màn hình không bị ngắt.",
+      "tintColor": "#1c71d8",
+      "versions": [
+        {
+          "version": "1.0.6",
+          "date": "2026-12-16T06:38:56Z",
+          "localizedDescription": "QuickDrop iOS v1.0.6 — ReplayKit + WebRTC P2P chạy nền ổn định.",
+          "downloadURL": "https://github.com/VT07-R/quickdrop-ios/releases/download/v1.0.6/QuickDropIOS.ipa",
+          "size": 4918619,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
