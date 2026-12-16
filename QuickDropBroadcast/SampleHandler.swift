@@ -71,7 +71,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleType) {
+    override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video, isStreaming else { return }
         autoreleasepool {
             guard let source = videoSource, let capturer = videoCapturer else { return }
