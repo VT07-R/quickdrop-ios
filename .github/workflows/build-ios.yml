@@ -44,6 +44,15 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/QuickDropIOS.app Payload/QuickDropIOS.app
+          if [ ! -d "Payload/QuickDropIOS.app/PlugIns/QuickDropBroadcast.appex" ]; then
+            echo "::error::Missing PlugIns/QuickDropBroadcast.appex inside QuickDropIOS.app"
+            exit 1
+          fi
+          if [ ! -d "Payload/QuickDropIOS.app/Frameworks/WebRTC.framework" ]; then
+            echo "::error::Missing Frameworks/WebRTC.framework inside QuickDropIOS.app"
+            find build/Build/Products/Release-iphoneos -maxdepth 3
+            exit 1
+          fi
           zip -r -9 QuickDropIOS.ipa Payload
           ls -lh QuickDropIOS.ipa
 

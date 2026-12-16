@@ -38,6 +38,9 @@ targets:
     dependencies:
       - target: QuickDropBroadcast
         embed: true
+      - package: WebRTC
+        product: WebRTC
+        embed: true
 
   QuickDropBroadcast:
     type: app-extension
@@ -56,6 +59,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: QuickDrop Broadcast
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
     dependencies:
       - package: WebRTC
         product: WebRTC
+        embed: false
