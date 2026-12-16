@@ -1,5 +1,6 @@
 import CoreMedia
 import Foundation
+import ImageIO
 import ReplayKit
 import WebRTC
 
@@ -157,8 +158,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         let offerConstraints = RTCMediaConstraints(
             mandatoryConstraints: [
-                kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueFalse,
-                kRTCMediaConstraintsOfferToReceiveVideo: kRTCMediaConstraintsValueFalse,
+                "OfferToReceiveAudio": "false",
+                "OfferToReceiveVideo": "false",
             ],
             optionalConstraints: nil
         )

@@ -35,7 +35,6 @@ targets:
         PRODUCT_NAME: QuickDropIOS
         INFOPLIST_KEY_CFBundleDisplayName: QuickDrop
         GENERATE_INFOPLIST_FILE: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: QuickDropBroadcast
         embed: true

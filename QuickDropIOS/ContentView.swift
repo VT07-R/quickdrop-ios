@@ -93,7 +93,7 @@ struct ContentView: View {
                                         RoundedRectangle(cornerRadius: 10)
                                             .stroke(Color.white.opacity(0.12), lineWidth: 1)
                                     )
-                                    .onChange(of: roomCode) { _, newValue in
+                                    .onChange(of: roomCode) { newValue in
                                         QuickDropConfig.roomCode = newValue
                                     }
 
@@ -123,7 +123,7 @@ struct ContentView: View {
                                     RoundedRectangle(cornerRadius: 10)
                                         .stroke(Color.white.opacity(0.12), lineWidth: 1)
                                 )
-                                .onChange(of: deviceName) { _, newValue in
+                                .onChange(of: deviceName) { newValue in
                                     QuickDropConfig.deviceName = newValue
                                 }
                         }
@@ -141,7 +141,7 @@ struct ContentView: View {
                                         .stroke(Color.white.opacity(0.12), lineWidth: 1)
                                 )
                                 .padding(.top, 6)
-                                .onChange(of: serverUrl) { _, newValue in
+                                .onChange(of: serverUrl) { newValue in
                                     QuickDropConfig.serverUrl = newValue
                                 }
                         }
