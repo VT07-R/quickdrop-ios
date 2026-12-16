@@ -40,7 +40,6 @@ targets:
         embed: true
       - package: WebRTC
         product: WebRTC
-        embed: true
 
   QuickDropBroadcast:
     type: app-extension
@@ -63,4 +62,3 @@ targets:
     dependencies:
       - package: WebRTC
         product: WebRTC
-        embed: false

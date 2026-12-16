@@ -48,9 +48,18 @@ jobs:
             echo "::error::Missing PlugIns/QuickDropBroadcast.appex inside QuickDropIOS.app"
             exit 1
           fi
-          if [ ! -d "Payload/QuickDropIOS.app/Frameworks/WebRTC.framework" ]; then
-            echo "::error::Missing Frameworks/WebRTC.framework inside QuickDropIOS.app"
-            find build/Build/Products/Release-iphoneos -maxdepth 3
+          if [ ! -f "Payload/QuickDropIOS.app/Frameworks/WebRTC.framework/WebRTC" ]; then
+            FW_SRC=$(find build -type d -path "*ios-arm64*/WebRTC.framework" | head -n 1)
+            if [ -z "$FW_SRC" ]; then
+              FW_SRC=$(find build/Build/Products/Release-iphoneos -type d -name "WebRTC.framework" | head -n 1)
+            fi
+            if [ -n "$FW_SRC" ]; then
+              mkdir -p Payload/QuickDropIOS.app/Frameworks
+              cp -R "$FW_SRC" Payload/QuickDropIOS.app/Frameworks/WebRTC.framework
+            fi
+          fi
+          if [ ! -f "Payload/QuickDropIOS.app/Frameworks/WebRTC.framework/WebRTC" ]; then
+            echo "::error::Missing Frameworks/WebRTC.framework/WebRTC inside QuickDropIOS.app"
             exit 1
           fi
           zip -r -9 QuickDropIOS.ipa Payload
