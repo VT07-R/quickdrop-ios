@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - "source.json"
+      - "README.md"
+
+permissions:
+  contents: write
 
 jobs:
   build-ipa:
@@ -22,12 +28,16 @@ jobs:
       - name: Build unsigned QuickDropIOS.app (with Broadcast Extension)
         run: |
           set +e
+          VERSION="1.0.${{ github.run_number }}"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           xcodebuild \
             -project QuickDropIOS.xcodeproj \
             -scheme QuickDropIOS \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -71,3 +81,80 @@ jobs:
           name: QuickDropIOS-ipa
           path: QuickDropIOS.ipa
           retention-days: 30
+
+      - name: Publish GitHub Release & Update SideStore source.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ env.APP_VERSION }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" QuickDropIOS.ipa --clobber
+          else
+            gh release create "$TAG" QuickDropIOS.ipa \
+              --title "QuickDrop iOS ${TAG}" \
+              --notes "Bản phát hành tự động QuickDrop iOS Companion (ReplayKit + WebRTC) kết nối trực tiếp tới wss://drop.teivt43.tech/ws." \
+              --latest
+          fi
+
+          python3 - <<'PY'
+          import datetime, json, os, pathlib
+
+          repo = os.environ["REPO"]
+          version = os.environ["VERSION"]
+          tag = f"v{version}"
+          ipa_size = pathlib.Path("QuickDropIOS.ipa").stat().st_size
+          now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          download_url = f"https://github.com/{repo}/releases/download/{tag}/QuickDropIOS.ipa"
+
+          src_path = pathlib.Path("source.json")
+          prev_versions = []
+          if src_path.exists():
+              try:
+                  old = json.loads(src_path.read_text(encoding="utf-8"))
+                  prev_versions = [
+                      v for v in old.get("apps", [{}])[0].get("versions", [])
+                      if v.get("version") != version
+                  ][:9]
+              except Exception:
+                  prev_versions = []
+
+          new_entry = {
+              "version": version,
+              "date": now_iso,
+              "localizedDescription": f"QuickDrop iOS {tag} — ReplayKit + WebRTC P2P chạy nền ổn định.",
+              "downloadURL": download_url,
+              "size": ipa_size,
+              "minOSVersion": "16.0"
+          }
+
+          source = {
+              "name": "QuickDrop iOS",
+              "identifier": "tech.teivt43.quickdrop.source",
+              "subtitle": "Chia sẻ màn hình iPhone trực tiếp qua ReplayKit + WebRTC tới drop.teivt43.tech",
+              "apps": [
+                  {
+                      "name": "QuickDrop",
+                      "bundleIdentifier": "tech.teivt43.quickdrop",
+                      "developerName": "VT07-R",
+                      "subtitle": "Phát màn hình iPhone P2P không bị ngắt nền",
+                      "localizedDescription": "Ứng dụng đồng hành cho drop.teivt43.tech. Sử dụng ReplayKit cấp hệ điều hành giúp chia sẻ màn hình iPhone mượt mà, thoát app hay tắt màn hình không bị ngắt.",
+                      "tintColor": "#1c71d8",
+                      "versions": [new_entry] + prev_versions
+                  }
+              ],
+              "news": []
+          }
+
+          src_path.write_text(json.dumps(source, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          print("Generated source.json:", download_url, ipa_size)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update SideStore source.json for ${TAG} [skip ci]"
+            git push
+          fi
