@@ -1,0 +1,47 @@
+name: Build QuickDrop iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned QuickDropIOS.app (with Broadcast Extension)
+        run: |
+          xcodebuild \
+            -project QuickDropIOS.xcodeproj \
+            -scheme QuickDropIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package QuickDropIOS.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/QuickDropIOS.app Payload/QuickDropIOS.app
+          zip -r -9 QuickDropIOS.ipa Payload
+          ls -lh QuickDropIOS.ipa
+
+      - name: Upload QuickDropIOS.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickDropIOS-ipa
+          path: QuickDropIOS.ipa
+          retention-days: 30
