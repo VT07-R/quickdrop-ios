@@ -351,7 +351,14 @@ final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandl
             }
 
             if action == "startBroadcast" {
-                self.showBroadcastSheet = true
+                let targetId = (body["targetPeerId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if QuickDropConfig.isBroadcasting && !targetId.isEmpty {
+                    // Already broadcasting — signal SampleHandler directly to invite the requesting viewer immediately!
+                    QuickDropConfig.targetPeerId = targetId
+                    QuickDropConfig.watchRequestNonce = Int(Date().timeIntervalSince1970 * 1000)
+                } else {
+                    self.showBroadcastSheet = true
+                }
             } else if action == "scanQr" {
                 self.showQrScanner = true
             } else if action == "sync" {
@@ -507,7 +514,7 @@ struct QuickDropWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.applicationNameForUserAgent = "QuickDropIOS/1.0.10"
+        config.applicationNameForUserAgent = "QuickDropIOS/1.0.11"
         config.userContentController.add(bridge, name: "quickdropNative")
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -516,6 +523,7 @@ struct QuickDropWebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.078, green: 0.078, blue: 0.078, alpha: 1.0)
         webView.scrollView.backgroundColor = UIColor(red: 0.078, green: 0.078, blue: 0.078, alpha: 1.0)
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
         webView.allowsBackForwardNavigationGestures = false
 
@@ -540,9 +548,9 @@ struct ContentView: View {
         ZStack {
             panelDark.ignoresSafeArea()
 
-            // Full Ubuntu OS Web UI (https://drop.teivt43.tech)
+            // Full Ubuntu OS Web UI (https://drop.teivt43.tech) — edge-to-edge covering notch & home indicator
             QuickDropWebView(bridge: bridge)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea()
 
             // Initial loading indicator
             if bridge.isLoading && bridge.loadError == nil {

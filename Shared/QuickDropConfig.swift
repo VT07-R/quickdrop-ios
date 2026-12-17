@@ -40,6 +40,7 @@ enum QuickDropConfig {
         static let deviceName = "qd_device_name"
         static let hostPeerId = "qd_host_peer_id"
         static let targetPeerId = "qd_target_peer_id"
+        static let watchRequestNonce = "qd_watch_req_nonce"
         static let broadcastClientId = "qd_broadcast_client_id"
         static let broadcastStatus = "qd_broadcast_status"
         static let lastError = "qd_last_error"
@@ -85,6 +86,11 @@ enum QuickDropConfig {
     static var targetPeerId: String {
         get { sharedDefaults.string(forKey: Keys.targetPeerId) ?? "" }
         set { sharedDefaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.targetPeerId) }
+    }
+
+    static var watchRequestNonce: Int {
+        get { sharedDefaults.integer(forKey: Keys.watchRequestNonce) }
+        set { sharedDefaults.set(newValue, forKey: Keys.watchRequestNonce) }
     }
 
     static var broadcastClientId: String {

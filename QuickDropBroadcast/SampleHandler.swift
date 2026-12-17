@@ -14,6 +14,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var wsTask: URLSessionWebSocketTask?
     private var urlSession: URLSession?
     private var pingTimer: DispatchSourceTimer?
+    private var nonceTimer: DispatchSourceTimer?
     private let workQueue = DispatchQueue(label: "tech.teivt43.quickdrop.broadcast")
 
     private var clientId: String = "ios-\(UUID().uuidString.prefix(8).lowercased())"
@@ -22,6 +23,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var activePeerName: String = ""
     private var isStreaming: Bool = false
     private var lastFrameTimeNs: Int64 = 0
+    private var adaptedWidth: Int = 0
+    private var adaptedHeight: Int = 0
+    private var lastHandledWatchNonce: Int = 0
     private let minFrameIntervalNs: Int64 = 33_000_000 // ~30 fps cap to protect 50 MB ReplayKit RAM limit
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
@@ -39,6 +43,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         roomCode = code
+        lastHandledWatchNonce = QuickDropConfig.watchRequestNonce
         QuickDropConfig.lastError = ""
         QuickDropConfig.broadcastClientId = clientId
         QuickDropConfig.isBroadcasting = true
@@ -86,6 +91,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             lastFrameTimeNs = timeStampNs
 
+            let srcW = CVPixelBufferGetWidth(pixelBuffer)
+            let srcH = CVPixelBufferGetHeight(pixelBuffer)
+            if srcW > 0 && srcH > 0 {
+                let maxLongEdge: Double = 1440.0
+                let longEdge = Double(max(srcW, srcH))
+                let scale = longEdge > maxLongEdge ? (maxLongEdge / longEdge) : 1.0
+                let targetW = max(2, Int((Double(srcW) * scale) / 2.0) * 2)
+                let targetH = max(2, Int((Double(srcH) * scale) / 2.0) * 2)
+                if targetW != adaptedWidth || targetH != adaptedHeight {
+                    adaptedWidth = targetW
+                    adaptedHeight = targetH
+                    source.adaptOutputFormat(toWidth: Int32(targetW), height: Int32(targetH), fps: 24)
+                }
+            }
+
             let rotation = extractRotation(from: sampleBuffer)
             let rtcBuffer = RTCCVPixelBuffer(pixelBuffer: pixelBuffer)
             let frame = RTCVideoFrame(buffer: rtcBuffer, rotation: rotation, timeStampNs: timeStampNs)
@@ -121,7 +141,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let decoderFactory = RTCDefaultVideoDecoderFactory()
         let f = RTCPeerConnectionFactory(encoderFactory: encoderFactory, decoderFactory: decoderFactory)
         let source = f.videoSource()
-        source.adaptOutputFormat(toWidth: 720, height: 1280, fps: 24)
+        adaptedWidth = 0
+        adaptedHeight = 0
         let capturer = RTCVideoCapturer(delegate: source)
         let track = f.videoTrack(with: source, trackId: "quickdrop-ios-screen")
         track.isEnabled = true
@@ -160,7 +181,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let pc = factory.peerConnection(with: config, constraints: constraints, delegate: self) else {
             return
         }
-        pc.add(track, streamIds: ["quickdrop-screen-stream"])
+        if let sender = pc.add(track, streamIds: ["quickdrop-screen-stream"]) {
+            let params = sender.parameters
+            if let encoding = params.encodings.first {
+                encoding.maxBitrateBps = NSNumber(value: 2_500_000)
+                encoding.minBitrateBps = NSNumber(value: 450_000)
+                encoding.maxFramerate = NSNumber(value: 24)
+                sender.parameters = params
+            }
+        }
         peerConnection = pc
         isStreaming = true
 
@@ -232,6 +261,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func teardownWebSocket() {
         pingTimer?.cancel()
         pingTimer = nil
+        nonceTimer?.cancel()
+        nonceTimer = nil
         wsTask?.cancel(with: .normalClosure, reason: nil)
         wsTask = nil
         urlSession?.invalidateAndCancel()
@@ -246,6 +277,24 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         timer.resume()
         pingTimer = timer
+
+        let watchTimer = DispatchSource.makeTimerSource(queue: workQueue)
+        watchTimer.schedule(deadline: .now() + 0.8, repeating: 0.8)
+        watchTimer.setEventHandler { [weak self] in
+            guard let self = self else { return }
+            let nonce = QuickDropConfig.watchRequestNonce
+            guard nonce != 0 && nonce != self.lastHandledWatchNonce else { return }
+            self.lastHandledWatchNonce = nonce
+            let targetId = QuickDropConfig.targetPeerId
+            guard !targetId.isEmpty && targetId != self.clientId else { return }
+            self.activePeerId = targetId
+            self.activePeerName = "Thiết bị trong phòng"
+            self.teardownPeerConnection()
+            QuickDropConfig.broadcastStatus = "Đang kết nối tới người xem..."
+            self.sendJSON(["type": "screen-invite", "to": targetId])
+        }
+        watchTimer.resume()
+        nonceTimer = watchTimer
     }
 
     private func sendJSON(_ dict: [String: Any]) {
