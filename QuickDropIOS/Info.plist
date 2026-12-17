@@ -24,6 +24,12 @@
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>QuickDrop dùng mạng nội bộ Wi-Fi để kết nối P2P tốc độ cao với thiết bị trong phòng.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>QuickDrop dùng camera khi bạn chụp ảnh hoặc quét mã phòng QR.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuickDrop dùng thư viện ảnh để bạn chọn ảnh gốc chất lượng 100% gửi sang thiết bị khác.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>QuickDrop cần quyền lưu ảnh nhận được về thư viện ảnh của bạn.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

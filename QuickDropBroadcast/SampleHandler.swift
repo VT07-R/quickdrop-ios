@@ -40,6 +40,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         roomCode = code
         QuickDropConfig.lastError = ""
+        QuickDropConfig.broadcastClientId = clientId
         QuickDropConfig.isBroadcasting = true
         QuickDropConfig.broadcastStatus = "Đang kết nối Phòng \(code)..."
 
@@ -61,6 +62,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastFinished() {
         QuickDropConfig.isBroadcasting = false
+        QuickDropConfig.broadcastClientId = ""
         QuickDropConfig.broadcastStatus = "Đã dừng"
         workQueue.sync {
             if let peerId = activePeerId {
@@ -144,7 +146,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
         activePeerName = peerName
 
         let config = RTCConfiguration()
-        config.iceServers = [RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])]
+        config.iceServers = [
+            RTCIceServer(urlStrings: [
+                "stun:stun.l.google.com:19302",
+                "stun:stun1.l.google.com:19302",
+                "stun:stun.cloudflare.com:3478",
+            ])
+        ]
         config.sdpSemantics = .unifiedPlan
         config.continualGatheringPolicy = .gatherContinually
 
@@ -279,12 +287,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
         switch type {
         case "peers":
             guard activePeerId == nil,
-                  let roomPeers = msg["roomPeers"] as? [[String: Any]],
-                  let first = roomPeers.first,
-                  let peerId = first["id"] as? String else {
+                  let roomPeers = msg["roomPeers"] as? [[String: Any]] else {
                 return
             }
-            let peerName = (first["name"] as? String) ?? "Thiết bị trong phòng"
+            let hostId = QuickDropConfig.hostPeerId
+            let preferredTarget = QuickDropConfig.targetPeerId
+            let remotePeers = roomPeers.filter { peer in
+                guard let pid = peer["id"] as? String else { return false }
+                if !hostId.isEmpty && pid == hostId { return false }
+                if pid == clientId { return false }
+                return true
+            }
+            let chosen = remotePeers.first(where: { ($0["id"] as? String) == preferredTarget }) ?? remotePeers.first
+            guard let target = chosen, let peerId = target["id"] as? String else {
+                return
+            }
+            let peerName = (target["name"] as? String) ?? "Thiết bị trong phòng"
             activePeerId = peerId
             activePeerName = peerName
             QuickDropConfig.broadcastStatus = "Đã gửi mời tới \(peerName)..."

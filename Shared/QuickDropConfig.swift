@@ -38,6 +38,9 @@ enum QuickDropConfig {
         static let serverUrl = "qd_server_url"
         static let roomCode = "qd_room_code"
         static let deviceName = "qd_device_name"
+        static let hostPeerId = "qd_host_peer_id"
+        static let targetPeerId = "qd_target_peer_id"
+        static let broadcastClientId = "qd_broadcast_client_id"
         static let broadcastStatus = "qd_broadcast_status"
         static let lastError = "qd_last_error"
         static let isBroadcasting = "qd_is_broadcasting"
@@ -72,6 +75,21 @@ enum QuickDropConfig {
             let clean = String(newValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
             sharedDefaults.set(clean, forKey: Keys.deviceName)
         }
+    }
+
+    static var hostPeerId: String {
+        get { sharedDefaults.string(forKey: Keys.hostPeerId) ?? "" }
+        set { sharedDefaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.hostPeerId) }
+    }
+
+    static var targetPeerId: String {
+        get { sharedDefaults.string(forKey: Keys.targetPeerId) ?? "" }
+        set { sharedDefaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.targetPeerId) }
+    }
+
+    static var broadcastClientId: String {
+        get { sharedDefaults.string(forKey: Keys.broadcastClientId) ?? "" }
+        set { sharedDefaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.broadcastClientId) }
     }
 
     static var broadcastStatus: String {
