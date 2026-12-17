@@ -89,6 +89,7 @@ jobs:
           assert app_plist.get("CFBundleDisplayName") == "QuickDrop", f"Bad app display name: {app_plist}"
           assert app_plist.get("CFBundleShortVersionString") == expected_ver, f"Bad app version: {app_plist.get('CFBundleShortVersionString')} != {expected_ver}"
           assert app_plist.get("NSLocalNetworkUsageDescription"), "Missing NSLocalNetworkUsageDescription in main app"
+          assert app_plist.get("CFBundleIcons"), f"Missing compiled CFBundleIcons in main app Info.plist: {list(app_plist.keys())}"
 
           ns_ext = ext_plist.get("NSExtension")
           assert isinstance(ns_ext, dict), f"Missing NSExtension dictionary in appex Info.plist! Got keys: {list(ext_plist.keys())}"

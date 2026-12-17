@@ -34,6 +34,7 @@ targets:
         PRODUCT_NAME: QuickDropIOS
         INFOPLIST_FILE: QuickDropIOS/Info.plist
         CODE_SIGN_ENTITLEMENTS: QuickDropIOS/QuickDropIOS.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - target: QuickDropBroadcast
