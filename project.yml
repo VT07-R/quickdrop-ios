@@ -24,16 +24,16 @@ targets:
     platform: iOS
     sources:
       - path: QuickDropIOS
+        excludes:
+          - Info.plist
+          - "*.entitlements"
       - path: Shared
-    info:
-      path: QuickDropIOS/Info.plist
-    entitlements:
-      path: QuickDropIOS/QuickDropIOS.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tech.teivt43.quickdrop
         PRODUCT_NAME: QuickDropIOS
-        INFOPLIST_KEY_CFBundleDisplayName: QuickDrop
+        INFOPLIST_FILE: QuickDropIOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: QuickDropIOS/QuickDropIOS.entitlements
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - target: QuickDropBroadcast
@@ -46,16 +46,16 @@ targets:
     platform: iOS
     sources:
       - path: QuickDropBroadcast
+        excludes:
+          - Info.plist
+          - "*.entitlements"
       - path: Shared
-    info:
-      path: QuickDropBroadcast/Info.plist
-    entitlements:
-      path: QuickDropBroadcast/QuickDropBroadcast.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: tech.teivt43.quickdrop.broadcast
         PRODUCT_NAME: QuickDropBroadcast
-        INFOPLIST_KEY_CFBundleDisplayName: QuickDrop Broadcast
+        INFOPLIST_FILE: QuickDropBroadcast/Info.plist
+        CODE_SIGN_ENTITLEMENTS: QuickDropBroadcast/QuickDropBroadcast.entitlements
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"

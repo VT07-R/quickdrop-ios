@@ -72,6 +72,40 @@ jobs:
             echo "::error::Missing Frameworks/WebRTC.framework/WebRTC inside QuickDropIOS.app"
             exit 1
           fi
+
+          # Ad-hoc sign with entitlements so iLoader (isideload) / SideStore / Sideloadly preserve App Groups when resigning
+          codesign --force --sign - "Payload/QuickDropIOS.app/Frameworks/WebRTC.framework"
+          codesign --force --sign - --entitlements QuickDropBroadcast/QuickDropBroadcast.entitlements "Payload/QuickDropIOS.app/PlugIns/QuickDropBroadcast.appex"
+          codesign --force --sign - --entitlements QuickDropIOS/QuickDropIOS.entitlements "Payload/QuickDropIOS.app"
+
+          # Verify Info.plist (NSExtension + display name + version) and embedded entitlements BEFORE packaging
+          python3 - <<'PY'
+          import os, plistlib, subprocess, sys
+
+          app_plist = plistlib.loads(open("Payload/QuickDropIOS.app/Info.plist", "rb").read())
+          ext_plist = plistlib.loads(open("Payload/QuickDropIOS.app/PlugIns/QuickDropBroadcast.appex/Info.plist", "rb").read())
+          expected_ver = os.environ["APP_VERSION"]
+
+          assert app_plist.get("CFBundleDisplayName") == "QuickDrop", f"Bad app display name: {app_plist}"
+          assert app_plist.get("CFBundleShortVersionString") == expected_ver, f"Bad app version: {app_plist.get('CFBundleShortVersionString')} != {expected_ver}"
+          assert app_plist.get("NSLocalNetworkUsageDescription"), "Missing NSLocalNetworkUsageDescription in main app"
+
+          ns_ext = ext_plist.get("NSExtension")
+          assert isinstance(ns_ext, dict), f"Missing NSExtension dictionary in appex Info.plist! Got keys: {list(ext_plist.keys())}"
+          assert ns_ext.get("NSExtensionPointIdentifier") == "com.apple.broadcast-services-upload", f"Bad NSExtensionPointIdentifier: {ns_ext}"
+          assert ns_ext.get("NSExtensionPrincipalClass") == "QuickDropBroadcast.SampleHandler", f"Bad NSExtensionPrincipalClass: {ns_ext}"
+          assert ns_ext.get("RPBroadcastProcessMode") == "RPBroadcastProcessModeSampleBuffer", f"Bad RPBroadcastProcessMode: {ns_ext}"
+
+          for target in [
+              "Payload/QuickDropIOS.app",
+              "Payload/QuickDropIOS.app/PlugIns/QuickDropBroadcast.appex",
+          ]:
+              ent = subprocess.check_output(["codesign", "-d", "--entitlements", "-", "--xml", target], stderr=subprocess.STDOUT)
+              assert b"group.tech.teivt43.quickdrop" in ent, f"Missing App Group entitlement on {target}"
+
+          print("Verified QuickDropIOS.app + QuickDropBroadcast.appex Info.plist & entitlements OK!")
+          PY
+
           zip -r -9 QuickDropIOS.ipa Payload
           ls -lh QuickDropIOS.ipa
 

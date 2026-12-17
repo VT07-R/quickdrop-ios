@@ -16,7 +16,18 @@ enum QuickDropConfig {
     }
 
     static var appGroupId: String {
-        "group.\(mainBundleId)"
+        var candidates: [String] = []
+        if let altGroups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+            candidates.append(contentsOf: altGroups)
+        }
+        candidates.append("group.\(mainBundleId)")
+        candidates.append("group.tech.teivt43.quickdrop")
+        for group in candidates where !group.isEmpty {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+                return group
+            }
+        }
+        return "group.\(mainBundleId)"
     }
 
     static var sharedDefaults: UserDefaults {
