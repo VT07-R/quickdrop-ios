@@ -1,3 +1,4 @@
+import AVFoundation
 import ReplayKit
 import SwiftUI
 import UIKit
@@ -61,11 +62,264 @@ struct SystemBroadcastPickerHost: UIViewRepresentable {
     }
 }
 
+/// Native iOS Hardware QR Scanner powered by AVFoundation (instant autofocus + torch + haptic).
+final class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    var onScanned: ((String) -> Void)?
+    var onCameraDenied: (() -> Void)?
+
+    private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "tech.teivt43.quickdrop.qr")
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var hasScanned = false
+    private var isConfigured = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        checkPermissionAndSetup()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        setTorch(false)
+        sessionQueue.async { [weak self] in
+            if self?.session.isRunning == true {
+                self?.session.stopRunning()
+            }
+        }
+    }
+
+    func setTorch(_ on: Bool) {
+        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
+        try? device.lockForConfiguration()
+        device.torchMode = on ? .on : .off
+        device.unlockForConfiguration()
+    }
+
+    private func checkPermissionAndSetup() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            configureSession()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        self?.configureSession()
+                    } else {
+                        self?.onCameraDenied?()
+                    }
+                }
+            }
+        default:
+            DispatchQueue.main.async { [weak self] in
+                self?.onCameraDenied?()
+            }
+        }
+    }
+
+    private func configureSession() {
+        guard !isConfigured else { return }
+        isConfigured = true
+
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device) else {
+            DispatchQueue.main.async { [weak self] in
+                self?.onCameraDenied?()
+            }
+            return
+        }
+
+        session.beginConfiguration()
+        if session.canAddInput(input) {
+            session.addInput(input)
+        }
+        let output = AVCaptureMetadataOutput()
+        if session.canAddOutput(output) {
+            session.addOutput(output)
+            output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+            if output.availableMetadataObjectTypes.contains(.qr) {
+                output.metadataObjectTypes = [.qr]
+            }
+        }
+        session.commitConfiguration()
+
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.videoGravity = .resizeAspectFill
+        preview.frame = view.bounds
+        view.layer.insertSublayer(preview, at: 0)
+        previewLayer = preview
+
+        sessionQueue.async { [weak self] in
+            self?.session.startRunning()
+        }
+    }
+
+    func metadataOutput(
+        _ output: AVCaptureMetadataOutput,
+        didOutput metadataObjects: [AVMetadataObject],
+        from connection: AVCaptureConnection
+    ) {
+        guard !hasScanned,
+              let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              obj.type == .qr,
+              let raw = obj.stringValue,
+              !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+        hasScanned = true
+        setTorch(false)
+        let haptic = UINotificationFeedbackGenerator()
+        haptic.notificationOccurred(.success)
+        sessionQueue.async { [weak self] in
+            self?.session.stopRunning()
+        }
+        onScanned?(raw)
+    }
+}
+
+struct NativeQRScannerRepresentable: UIViewControllerRepresentable {
+    @Binding var torchOn: Bool
+    var onScanned: (String) -> Void
+    var onCameraDenied: () -> Void
+
+    func makeUIViewController(context: Context) -> QRScannerViewController {
+        let vc = QRScannerViewController()
+        vc.onScanned = onScanned
+        vc.onCameraDenied = onCameraDenied
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: QRScannerViewController, context: Context) {
+        uiViewController.setTorch(torchOn)
+    }
+}
+
+struct QRScannerSheetView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var torchOn = false
+    @State private var cameraDenied = false
+    var onScanned: (String) -> Void
+
+    private let ubuntuOrange = Color(red: 0.914, green: 0.329, blue: 0.125)
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if !cameraDenied {
+                NativeQRScannerRepresentable(
+                    torchOn: $torchOn,
+                    onScanned: { code in
+                        onScanned(code)
+                        dismiss()
+                    },
+                    onCameraDenied: {
+                        cameraDenied = true
+                    }
+                )
+                .ignoresSafeArea()
+
+                // Reticle overlay
+                VStack {
+                    HStack {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.black.opacity(0.62))
+                                .clipShape(Circle())
+                        }
+                        Spacer()
+                        Text("Quét mã QR vào phòng")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.black.opacity(0.58))
+                            .clipShape(Capsule())
+                        Spacer()
+                        Button {
+                            torchOn.toggle()
+                        } label: {
+                            Image(systemName: torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+                                .font(.headline)
+                                .foregroundStyle(torchOn ? ubuntuOrange : .white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.black.opacity(0.62))
+                                .clipShape(Circle())
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 16)
+
+                    Spacer()
+
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(ubuntuOrange, lineWidth: 3)
+                        .frame(width: 248, height: 248)
+                        .background(Color.clear)
+
+                    Text("Đưa mã QR trên máy tính vào khung cam")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Color.black.opacity(0.66))
+                        .clipShape(Capsule())
+                        .padding(.top, 20)
+
+                    Spacer()
+                }
+            } else {
+                VStack(spacing: 16) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(ubuntuOrange)
+                    Text("Chưa cấp quyền Camera")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text("Vào Cài đặt → QuickDrop → bật quyền Camera để quét mã QR vào phòng.")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                    Button("Mở Cài đặt iPhone") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .background(ubuntuOrange)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    Button("Đóng") {
+                        dismiss()
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.8))
+                    .padding(.top, 4)
+                }
+            }
+        }
+    }
+}
+
 final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     @Published var isLoading: Bool = true
     @Published var loadError: String? = nil
     @Published var triggerToken: Int = 0
     @Published var showBroadcastSheet: Bool = false
+    @Published var showQrScanner: Bool = false
     @Published var activeRoomCode: String = QuickDropConfig.roomCode
     @Published var isBroadcasting: Bool = QuickDropConfig.isBroadcasting
     @Published var broadcastStatus: String = QuickDropConfig.broadcastStatus
@@ -98,9 +352,24 @@ final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
             if action == "startBroadcast" {
                 self.showBroadcastSheet = true
+            } else if action == "scanQr" {
+                self.showQrScanner = true
             } else if action == "sync" {
                 self.pushBroadcastStateToWeb(force: true)
             }
+        }
+    }
+
+    func deliverScannedQr(_ rawText: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [rawText]),
+              let arrJson = String(data: data, encoding: .utf8) else {
+            return
+        }
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript(
+                "window.__qdNativeQrScanned && window.__qdNativeQrScanned((\(arrJson))[0]);",
+                completionHandler: nil
+            )
         }
     }
 
@@ -238,7 +507,7 @@ struct QuickDropWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.applicationNameForUserAgent = "QuickDropIOS/1.0.8"
+        config.applicationNameForUserAgent = "QuickDropIOS/1.0.10"
         config.userContentController.add(bridge, name: "quickdropNative")
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -321,6 +590,11 @@ struct ContentView: View {
                     RoundedRectangle(cornerRadius: 18)
                         .stroke(Color.white.opacity(0.14), lineWidth: 1)
                 )
+            }
+        }
+        .fullScreenCover(isPresented: $bridge.showQrScanner) {
+            QRScannerSheetView { scanned in
+                bridge.deliverScannedQr(scanned)
             }
         }
         .sheet(isPresented: $bridge.showBroadcastSheet) {
