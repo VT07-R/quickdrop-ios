@@ -9,7 +9,7 @@
       "developerName": "VT07-R",
       "subtitle": "Phát màn hình iPhone P2P không bị ngắt nền",
       "localizedDescription": "Ứng dụng đồng hành cho drop.teivt43.tech. Sử dụng ReplayKit cấp hệ điều hành giúp chia sẻ màn hình iPhone mượt mà, thoát app hay tắt màn hình không bị ngắt.",
-      "tintColor": "#1c71d8",
+      "tintColor": "#e95420",
       "versions": [
         {
           "version": "1.0.7",
@@ -27,8 +27,20 @@
           "size": 4918619,
           "minOSVersion": "16.0"
         }
-      ]
+      ],
+      "iconURL": "https://raw.githubusercontent.com/VT07-R/quickdrop-ios/main/icon.png",
+      "screenshotURLs": [],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "QuickDrop dùng mạng nội bộ Wi-Fi để kết nối P2P tốc độ cao với thiết bị trong phòng."
+        }
+      }
     }
   ],
-  "news": []
+  "news": [],
+  "iconURL": "https://raw.githubusercontent.com/VT07-R/quickdrop-ios/main/icon.png",
+  "tintColor": "#e95420"
 }

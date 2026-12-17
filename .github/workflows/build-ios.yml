@@ -163,10 +163,13 @@ jobs:
               "minOSVersion": "16.0"
           }
 
+          icon_url = f"https://raw.githubusercontent.com/{repo}/main/icon.png"
           source = {
               "name": "QuickDrop iOS",
               "identifier": "tech.teivt43.quickdrop.source",
               "subtitle": "Chia sẻ màn hình iPhone trực tiếp qua ReplayKit + WebRTC tới drop.teivt43.tech",
+              "iconURL": icon_url,
+              "tintColor": "#e95420",
               "apps": [
                   {
                       "name": "QuickDrop",
@@ -174,8 +177,18 @@ jobs:
                       "developerName": "VT07-R",
                       "subtitle": "Phát màn hình iPhone P2P không bị ngắt nền",
                       "localizedDescription": "Ứng dụng đồng hành cho drop.teivt43.tech. Sử dụng ReplayKit cấp hệ điều hành giúp chia sẻ màn hình iPhone mượt mà, thoát app hay tắt màn hình không bị ngắt.",
-                      "tintColor": "#1c71d8",
-                      "versions": [new_entry] + prev_versions
+                      "iconURL": icon_url,
+                      "tintColor": "#e95420",
+                      "screenshotURLs": [],
+                      "versions": [new_entry] + prev_versions,
+                      "appPermissions": {
+                          "entitlements": [
+                              "com.apple.security.application-groups"
+                          ],
+                          "privacy": {
+                              "NSLocalNetworkUsageDescription": "QuickDrop dùng mạng nội bộ Wi-Fi để kết nối P2P tốc độ cao với thiết bị trong phòng."
+                          }
+                      }
                   }
               ],
               "news": []
