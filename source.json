@@ -16,6 +16,14 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.12",
+          "date": "2026-12-17T07:31:52Z",
+          "localizedDescription": "QuickDrop iOS v1.0.12 — ReplayKit + WebRTC P2P chạy nền ổn định.",
+          "downloadURL": "https://github.com/VT07-R/quickdrop-ios/releases/download/v1.0.12/QuickDropIOS.ipa",
+          "size": 5372519,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.0.11",
           "date": "2026-12-17T07:16:22Z",
           "localizedDescription": "QuickDrop iOS v1.0.11 — ReplayKit + WebRTC P2P chạy nền ổn định.",
