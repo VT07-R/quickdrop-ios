@@ -328,6 +328,14 @@ final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandl
     weak var webView: WKWebView?
     private var lastPushedState: String = ""
 
+    private func isReplayKitReallyRunning() -> Bool {
+        guard QuickDropConfig.isBroadcasting else { return false }
+        let nowMs = Int(Date().timeIntervalSince1970 * 1000)
+        let aliveFresh = QuickDropConfig.lastAliveMs > 0 && (nowMs - QuickDropConfig.lastAliveMs) < 4000
+        let captured = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.isCaptured ?? UIScreen.main.isCaptured
+        return captured && aliveFresh
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "quickdropNative",
               let body = message.body as? [String: Any],
@@ -352,11 +360,15 @@ final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
             if action == "startBroadcast" {
                 let targetId = (body["targetPeerId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if QuickDropConfig.isBroadcasting && !targetId.isEmpty {
-                    // Already broadcasting — signal SampleHandler directly to invite the requesting viewer immediately!
+                if self.isReplayKitReallyRunning() && !targetId.isEmpty {
+                    // Confirmed live ReplayKit extension — signal it directly to invite the requesting viewer!
                     QuickDropConfig.targetPeerId = targetId
                     QuickDropConfig.watchRequestNonce = Int(Date().timeIntervalSince1970 * 1000)
                 } else {
+                    if !self.isReplayKitReallyRunning() {
+                        QuickDropConfig.isBroadcasting = false
+                        QuickDropConfig.broadcastClientId = ""
+                    }
                     self.showBroadcastSheet = true
                 }
             } else if action == "scanQr" {
@@ -387,7 +399,16 @@ final class QuickDropWebBridge: NSObject, ObservableObject, WKScriptMessageHandl
     }
 
     func pollBroadcastStatus() {
-        let live = QuickDropConfig.isBroadcasting
+        var live = QuickDropConfig.isBroadcasting
+        if live && !isReplayKitReallyRunning() {
+            // Auto-clear stale flag if iOS terminated the broadcast extension in background
+            let nowMs = Int(Date().timeIntervalSince1970 * 1000)
+            if QuickDropConfig.lastAliveMs > 0 && (nowMs - QuickDropConfig.lastAliveMs) >= 4000 {
+                QuickDropConfig.isBroadcasting = false
+                QuickDropConfig.broadcastClientId = ""
+                live = false
+            }
+        }
         let status = QuickDropConfig.broadcastStatus
         let err = QuickDropConfig.lastError
         let clientId = QuickDropConfig.broadcastClientId
@@ -514,7 +535,7 @@ struct QuickDropWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
-        config.applicationNameForUserAgent = "QuickDropIOS/1.0.11"
+        config.applicationNameForUserAgent = "QuickDropIOS/1.0.12"
         config.userContentController.add(bridge, name: "quickdropNative")
 
         let webView = WKWebView(frame: .zero, configuration: config)

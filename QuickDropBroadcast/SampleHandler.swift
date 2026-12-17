@@ -46,6 +46,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastHandledWatchNonce = QuickDropConfig.watchRequestNonce
         QuickDropConfig.lastError = ""
         QuickDropConfig.broadcastClientId = clientId
+        QuickDropConfig.lastAliveMs = Int(Date().timeIntervalSince1970 * 1000)
         QuickDropConfig.isBroadcasting = true
         QuickDropConfig.broadcastStatus = "Đang kết nối Phòng \(code)..."
 
@@ -67,6 +68,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastFinished() {
         QuickDropConfig.isBroadcasting = false
+        QuickDropConfig.lastAliveMs = 0
         QuickDropConfig.broadcastClientId = ""
         QuickDropConfig.broadcastStatus = "Đã dừng"
         workQueue.sync {
@@ -282,6 +284,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
         watchTimer.schedule(deadline: .now() + 0.8, repeating: 0.8)
         watchTimer.setEventHandler { [weak self] in
             guard let self = self else { return }
+            QuickDropConfig.lastAliveMs = Int(Date().timeIntervalSince1970 * 1000)
+
+            // Sync room changes dynamically if user switched/scanned into a new room while broadcasting
+            let latestRoom = QuickDropConfig.roomCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !latestRoom.isEmpty && latestRoom != self.roomCode {
+                self.roomCode = latestRoom
+                self.activePeerId = nil
+                self.teardownPeerConnection()
+                QuickDropConfig.broadcastStatus = "Đang chuyển sang Phòng \(latestRoom)..."
+                self.sendJSON(["type": "switch-room", "room": latestRoom])
+            }
+
             let nonce = QuickDropConfig.watchRequestNonce
             guard nonce != 0 && nonce != self.lastHandledWatchNonce else { return }
             self.lastHandledWatchNonce = nonce
